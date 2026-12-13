@@ -1,5 +1,7 @@
 # edge-fleet-ops
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 **Status: im Aufbau** — echte Historie ab Start, jede Aufgabe als Issue → Branch → PR → Review → Merge → Tag.
 
 Betrieb von KI-Anwendungen auf Edge-Geräten (NVIDIA Jetson, x86 für CI) als Sammlung kleiner, testbarer Mikroaufgaben.
