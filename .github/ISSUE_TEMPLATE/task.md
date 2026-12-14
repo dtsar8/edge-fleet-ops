@@ -1,13 +1,13 @@
 ---
-name: Mikroaufgabe
-about: Neue Aufgabe aus der README-Tabelle (Issue → Branch → PR → Review → Merge → Tag)
+name: Baustein
+about: Neuer Baustein aus der README-Tabelle (Issue → Branch → PR → Review → Merge → Tag)
 title: "NN: "
 labels: task
 ---
 
 ## Problem
 
-<!-- Ausgangslage, was soll die Aufgabe belegen? -->
+<!-- Ausgangslage, was soll der Baustein belegen? -->
 
 ## Definition of Done
 

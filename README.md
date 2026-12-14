@@ -3,14 +3,14 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![CI](https://github.com/dtsar8/edge-fleet-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/dtsar8/edge-fleet-ops/actions/workflows/ci.yml)
 
-**Status: im Aufbau** — echte Historie ab Start, jede Aufgabe als Issue → Branch → PR → Review → Merge → Tag.
+**Status: im Aufbau** — echte Historie ab Start, jeder Baustein als Issue → Branch → PR → Review → Merge → Tag.
 
-Betrieb von KI-Anwendungen auf Edge-Geräten (NVIDIA Jetson, x86 für CI) als Sammlung kleiner, testbarer Mikroaufgaben.
+Betrieb von KI-Anwendungen auf Edge-Geräten (NVIDIA Jetson, x86 für CI) als Sammlung kleiner, testbarer Bausteine.
 Generische, eigene Lösungen — kein Firmencode.
 
-## Aufgaben
+## Bausteine
 
-| # | Aufgabe | Definition of Done | Status |
+| # | Baustein | Definition of Done | Status |
 |---|---|---|---|
 | 01 | `systemd`-Service + Watchdog (`WatchdogSec`, `sd_notify`) für Dummy-Inferenz-App | Kill-Test: Neustart < 10 s, Log-Nachweis | umgesetzt (x86 lokal getestet, Gerät-Test offen) |
 | 02 | Healthcheck + Kamera-/Device-Recovery (`/dev/video*` fehlt → Reset) | bats-Test mit Mock | offen |
@@ -19,12 +19,12 @@ Generische, eigene Lösungen — kein Firmencode.
 | 05 | MQTT-Heartbeat/Telemetrie (Mosquitto, retained Status) | `mosquitto_sub` zeigt Heartbeat | offen |
 | 06 | Fleet-Rollout per Ansible (Simulation mit Containern) | Rollout + Rollback auf 3 Nodes | offen |
 | 07 | Prometheus-Exporter + Grafana-Dashboard | Screenshot + Dashboard-JSON | offen |
-| 08 | CI: shellcheck, bats, hadolint auf GitHub Actions | Badge grün | CI eingerichtet (ab Aufgabe 01) |
+| 08 | CI: shellcheck, bats, hadolint auf GitHub Actions | Badge grün | CI eingerichtet (ab Baustein 01) |
 
-Jede Aufgabe liegt in `tasks/NN-name/` mit eigenem README: Problem, Lösung, Test, Grenzen.
+Jeder Baustein liegt in `tasks/NN-name/` mit eigenem README: Problem, Lösung, Test, Grenzen.
 
 ## Limitations
-Aufgabe 01 ist umgesetzt und lokal (x86/systemd) getestet; der Test auf echter Hardware (Jetson Orin) steht bei allen Hardware-Aufgaben noch aus. CI läuft auf x86.
+Baustein 01 ist umgesetzt und lokal (x86/systemd) getestet; der Test auf echter Hardware (Jetson Orin) steht bei allen Hardware-Bausteine noch aus. CI läuft auf x86.
 
 ---
 🇬🇧 *Edge AI operations as small, tested tasks: watchdog, healthchecks, A/B updates with rollback, MQTT telemetry, fleet rollout, monitoring, CI. Work in progress.*
