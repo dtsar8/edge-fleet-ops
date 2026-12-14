@@ -7,6 +7,7 @@
 
 Betrieb von KI-Anwendungen auf Edge-Geräten (NVIDIA Jetson, x86 für CI) als Sammlung kleiner, testbarer Bausteine.
 Generische, eigene Lösungen — kein Firmencode.
+Der operative Teil ist Bash/systemd (Watchdog-, Healthcheck-, Deploy- und Rollout-Skripte); Python wird nur für die Dummy-Inferenz-App, den Prometheus-Exporter und Testhelfer (MQTT-Heartbeat) eingesetzt — deshalb zeigt GitHub „Python" als Hauptsprache.
 
 ## Bausteine
 
