@@ -19,7 +19,7 @@ Generische, eigene Lösungen — kein Firmencode.
 | 05 | MQTT-Heartbeat/Telemetrie (Mosquitto, retained Status) | `mosquitto_sub` zeigt Heartbeat | offen |
 | 06 | Fleet-Rollout per Ansible (Simulation mit Containern) | Rollout + Rollback auf 3 Nodes | offen |
 | 07 | Prometheus-Exporter + Grafana-Dashboard | Screenshot + Dashboard-JSON | offen |
-| 08 | CI: shellcheck, bats, hadolint auf GitHub Actions | Badge grün | CI eingerichtet (ab Baustein 01) |
+| 08 | CI: shellcheck, bats auf GitHub Actions (hadolint ab Baustein 03/Dockerfile) | Badge grün | CI eingerichtet (ab Baustein 01) |
 
 Jeder Baustein liegt in `tasks/NN-name/` mit eigenem README: Problem, Lösung, Test, Grenzen.
 

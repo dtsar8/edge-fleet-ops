@@ -47,7 +47,7 @@ journalctl -u edge-dummy -f
 Unit-Tests (Protokoll, simuliert — kein systemd nötig):
 
 ```bash
-python3 -m unittest discover -s tests -v   # 5 Tests OK
+python3 -m unittest discover -s tests -v   # 5 unittest-Tests OK (+ 4 bats-Tests)
 shellcheck kill-test.sh tests/service_file.bats
 bats tests/service_file.bats
 ```
@@ -67,6 +67,8 @@ dummy-inference gestartet (pid=<PID-neu>, watchdog-ping alle 2.5s)
 ```
 
 Auf dem Zielgerät: `./kill-test.sh` (misst Zeit bis neue PID, Budget 10 s).
+Voraussetzung dort: passwortloses `sudo` (der Preflight im Skript prüft das,
+bevor etwas eingefroren wird).
 
 ## Grenzen (Limitations)
 
