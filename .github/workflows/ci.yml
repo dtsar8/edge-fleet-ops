@@ -27,6 +27,7 @@ jobs:
           sudo apt-get install -y -qq shellcheck bats mosquitto mosquitto-clients
           python3 -m pip install -q paho-mqtt==2.1.0
           python3 -m pip install -q -r tasks/fleet-rollout/requirements.txt
+          python3 -m pip install -q -r tasks/monitoring/requirements.txt
 
       - name: Python syntax check
         run: python3 -m py_compile tasks/systemd-watchdog/dummy_inference.py
@@ -36,6 +37,9 @@ jobs:
 
       - name: Unit tests (mqtt heartbeat, fake broker)
         run: python3 -m unittest discover -s tasks/mqtt-heartbeat/tests -v
+
+      - name: Unit tests (prometheus exporter + dashboard)
+        run: python3 -m unittest discover -s tasks/monitoring/tests -v
 
       - name: Shellcheck
         run: shellcheck tasks/systemd-watchdog/kill-test.sh tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/healthcheck.sh tasks/healthcheck-device-recovery/device-recovery.sh tasks/healthcheck-device-recovery/tests/health_device.bats tasks/ab-update/deploy.sh tasks/ab-update/tests/ab_deploy.bats tasks/fleet-rollout/tests/fleet.bats
