@@ -1,8 +1,8 @@
-# CI laeuft dieselben Befehle wie lokal im Task-README dokumentiert:
-# erst Syntax/Tests, dann Linting. Kein Build noetig (reine Skripte/Python).
+# CI läuft dieselben Befehle wie lokal im Baustein-README dokumentiert:
+# erst Syntax/Tests, dann Linting. Kein Build nötig (reine Skripte/Python).
 name: CI
 
-# Least privilege: GITHUB_TOKEN darf nur lesen (kein Schreiben noetig).
+# Least privilege: GITHUB_TOKEN darf nur lesen (kein Schreiben nötig).
 permissions:
   contents: read
 

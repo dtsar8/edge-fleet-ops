@@ -79,6 +79,6 @@ Auf dem Zielgerät: `./kill-test.sh` (misst Zeit bis neue PID, Budget 10 s).
 - Kein Hardware-Watchdog (`/dev/watchdog`) — systemd ist hier der Supervisor.
 
 ---
-🇬🇧 *Task 01: systemd notify + watchdog service pattern for a dummy inference
+🇬🇧 *Systemd notify + watchdog service pattern for a dummy inference
 app. Kill-test passed locally (restart ~5 s < 10 s budget); on-device Jetson
 test still pending.*

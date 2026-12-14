@@ -5,11 +5,11 @@ Zweck: Nachweis des Musters "Type=notify + WatchdogSec", ohne echte
 Modell-Laufzeit. Die App sendet READY=1 nach der Initialisierung und
 periodisch WATCHDOG=1 an den Socket aus $NOTIFY_SOCKET.
 
-Ohne systemd (kein NOTIFY_SOCKET) laeuft sie als normales Konsolenprogramm
+Ohne systemd (kein NOTIFY_SOCKET) läuft sie als normales Konsolenprogramm
 weiter und loggt nur — so ist sie lokal und in CI testbar.
 
 Test-Haken: --hang-after N friert nach N Ticks ein (kein Ping mehr),
-simuliert einen Haenger fuer den Kill-Test.
+simuliert einen Hänger für den Kill-Test.
 """
 
 import argparse
@@ -23,7 +23,7 @@ import time
 # stop_event: sauberes Beenden gewuenscht (SIGTERM/SIGINT). Der Signal-
 # Handler setzt nur dieses Flag; die Hauptschleife reagiert darauf.
 stop_event = threading.Event()
-# Fehler-Zaehler fuer sd_notify: Ausfaelle sichtbar machen, statt jeden zu loggen.
+# Fehler-Zähler für sd_notify: Ausfälle sichtbar machen, statt jeden zu loggen.
 _notify_failures = [0]
 
 
@@ -34,8 +34,8 @@ def log(msg: str) -> None:
 def sd_notify(msg: str) -> bool:
     """Nachricht an systemd senden (sd_notify-Protokoll, Datagramm).
 
-    systemd uebergibt die Adresse des Benachrichtigungs-Sockets ueber die
-    Umgebungsvariable NOTIFY_SOCKET. Ist sie nicht gesetzt, laeuft die App
+    systemd uebergibt die Adresse des Benachrichtigungs-Sockets über die
+    Umgebungsvariable NOTIFY_SOCKET. Ist sie nicht gesetzt, läuft die App
     ohne Supervisor weiter (lokale Entwicklung/CI) — deshalb kein Fehler,
     nur ein Rueckgabewert False.
     """
@@ -46,7 +46,7 @@ def sd_notify(msg: str) -> bool:
         addr = "\0" + addr[1:]
     try:
         # Datagramm statt verbundenem Socket: je Nachricht ein sendto,
-        # kein Handshake noetig — so macht es auch libsystemd sd_notify().
+        # kein Handshake nötig — so macht es auch libsystemd sd_notify().
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
             sock.sendto(msg.encode(), addr)
         return True
@@ -64,7 +64,7 @@ def watchdog_interval() -> float:
 
     Bei Type=notify setzt systemd die Variable WATCHDOG_USEC automatisch
     (WatchdogSec in Mikrosekunden). Ping im halben Intervall lassen
-    Toleranz fuer Jitter/Lastspitzen, statt erst an der Deadline zu pingen.
+    Toleranz für Jitter/Lastspitzen, statt erst an der Deadline zu pingen.
     """
     usec = os.environ.get("WATCHDOG_USEC")
     if usec:
@@ -124,9 +124,9 @@ def main() -> int:
         tick += 1
         log(f"inference tick={tick}")  # hier laege die echte Inferenz
         # Test-Haken: ab jetzt haengt die App sichtbar (kein Ping mehr),
-        # obwohl der Prozess lebt — exakt der Fall fuer den Watchdog.
+        # obwohl der Prozess lebt — exakt der Fall für den Watchdog.
         if args.hang_after >= 0 and tick > args.hang_after:
-            log("SIMULIERTER HAENGER: keine Pings mehr (Kill-Test)")
+            log("SIMULIERTER HÄNGER: keine Pings mehr (Kill-Test)")
             while not stop_event.is_set():
                 stop_event.wait(0.5)
             break
@@ -137,7 +137,7 @@ def main() -> int:
             last_ping = now
         wait_tick(args.interval)
 
-    # STOPPING=1 informiert systemd ueber das kontrollierte Beenden,
+    # STOPPING=1 informiert systemd über das kontrollierte Beenden,
     # bevor der Prozess mit Code 0 aussteigt.
     sd_notify("STOPPING=1")
     log("dummy-inference beendet")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Statische Pruefung der Unit-Datei (DoD-relevante Direktiven).
+# Statische Prüfung der Unit-Datei (DoD-relevante Direktiven).
 
 SERVICE_FILE="${BATS_TEST_DIRNAME}/../edge-dummy.service"
 

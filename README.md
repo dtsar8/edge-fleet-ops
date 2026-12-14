@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![CI](https://github.com/dtsar8/edge-fleet-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/dtsar8/edge-fleet-ops/actions/workflows/ci.yml)
 
-**Status: im Aufbau** — echte Historie ab Start, jeder Baustein als Issue → Branch → PR → Review → Merge → Tag.
+**Status: im Aufbau** — jeder Baustein als Issue → Branch → PR → Review → Merge → Tag.
 
 Betrieb von KI-Anwendungen auf Edge-Geräten (NVIDIA Jetson, x86 für CI) als Sammlung kleiner, testbarer Bausteine.
 Generische, eigene Lösungen — kein Firmencode.

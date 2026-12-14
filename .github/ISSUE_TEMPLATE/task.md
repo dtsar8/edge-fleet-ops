@@ -1,7 +1,7 @@
 ---
 name: Baustein
 about: Neuer Baustein aus der README-Tabelle (Issue → Branch → PR → Review → Merge → Tag)
-title: "NN: "
+title: ""
 labels: task
 ---
 

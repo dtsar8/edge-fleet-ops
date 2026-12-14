@@ -1,4 +1,4 @@
-"""Tests fuer dummy_inference.py ohne echtes systemd.
+"""Tests für dummy_inference.py ohne echtes systemd.
 
 NOTIFY_SOCKET wird durch einen eigenen Unix-Datagramm-Socket ersetzt,
 der READY/WATCHDOG-Nachrichten entgegennimmt — exakt das Protokoll,
@@ -20,7 +20,7 @@ APP = Path(__file__).resolve().parent.parent / "dummy_inference.py"
 
 
 class NotifyReceiver:
-    """Minimaler Ersatz fuer systemd: nimmt sd_notify-Datagramme entgegen."""
+    """Minimaler Ersatz für systemd: nimmt sd_notify-Datagramme entgegen."""
 
     def __init__(self):
         self.dir = tempfile.mkdtemp(prefix="notify-test-")
@@ -47,8 +47,8 @@ class NotifyReceiver:
     def drain(self, seconds):
         """Alle Nachrichten der letzten `seconds` Sekunden einsammeln.
 
-        Beobachtungsfenster nach dem simulierten Haenger: In dieser Zeit
-        darf KEIN WATCHDOG=1 mehr kommen — genau das Fehlen loest spaeter
+        Beobachtungsfenster nach dem simulierten Hänger: In dieser Zeit
+        darf KEIN WATCHDOG=1 mehr kommen — genau das Fehlen löst später
         den systemd-Restart aus.
         """
         deadline = time.time() + seconds
@@ -103,11 +103,11 @@ class TestSdNotify(unittest.TestCase):
                         f"keine Pings, Nachrichten: {self.recv.messages}")
 
     def test_hang_stops_pings(self):
-        """Nach dem Haenger (--hang-after 8) bleibt jeder Ping aus."""
+        """Nach dem Hänger (--hang-after 8) bleibt jeder Ping aus."""
         self.proc = start_app(["--hang-after", "8"], self.env())
         self.assertTrue(self.recv.collect_until("READY=1", 5))
         self.assertTrue(self.recv.collect_until("WATCHDOG=1", 5))
-        # Nach dem Haenger darf kein Ping mehr kommen (genau das loest
+        # Nach dem Hänger darf kein Ping mehr kommen (genau das löst
         # den systemd-Watchdog-Restart aus). Fenster = 3 Ping-Intervalle
         # (Ping hier alle 1s) — laenger als jedes gesunde Intervall.
         late = self.recv.drain(3.0)
@@ -115,7 +115,7 @@ class TestSdNotify(unittest.TestCase):
                          f"Pings trotz Haengers: {late}")
 
     def test_runs_without_systemd(self):
-        """Ohne NOTIFY_SOCKET: App laeuft trotzdem und beendet sich auf SIGTERM mit 0."""
+        """Ohne NOTIFY_SOCKET: App läuft trotzdem und beendet sich auf SIGTERM mit 0."""
         self.proc = start_app([], {})
         # Auf die Start-Zeile warten statt fixer sleep-Zeit (flaky unter Last):
         # select meldet, sobald stdout lesbar ist.
