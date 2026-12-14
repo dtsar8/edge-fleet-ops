@@ -148,15 +148,17 @@ check_healthy() {
     return 1
 }
 
-# Heartbeat loeschen, bevor der (neue) Dienst startet: ein alter,
-# noch frischer Heartbeat darf ein kaputtes Release nicht gesund luegen.
-rm -f "${APP_ROOT}/heartbeat"
-
 if ! run_restart_hook; then
     log "FEHLER: Neustart nach Umschalten fehlgeschlagen" >&2
     rollback_to_previous
     exit 3
 fi
+
+# Heartbeat ERST loeschen, wenn der alte Prozess durch den Neustart tot ist:
+# ein noch laufender Alt-Prozess wuerde ihn sonst in der Restart-Luecke
+# sofort wieder fortschreiben (Stale-Positiv). Im Demo-Modus schreibt die
+# gerade gestartete App ihn ab dem ersten Tick neu.
+rm -f "${APP_ROOT}/heartbeat"
 
 if [[ -z "${RESTART_SCRIPT:-}" ]]; then
     # Demo-Modus: App selbst aus dem neuen Slot starten.

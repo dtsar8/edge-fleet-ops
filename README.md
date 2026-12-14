@@ -17,7 +17,7 @@ Generische, eigene Lösungen — kein Firmencode.
 | 03 | Docker-Image (L4T-Base / x86 für CI), non-root, Healthcheck | Health=healthy | umgesetzt (CI-Build; L4T/arm64 offen) |
 | 04 | A/B-Update mit Auto-Rollback bei Healthcheck-Fehler | Demo: kaputtes Update → Rollback | umgesetzt (Demo-Modus, Gerät-Test offen) |
 | 05 | MQTT-Heartbeat/Telemetrie (Mosquitto, retained Status) | `mosquitto_sub` zeigt Heartbeat | umgesetzt (CI-Mosquitto; Gerät/TLS offen) |
-| 06 | Fleet-Rollout per Ansible (Simulation mit Containern) | Rollout + Rollback auf 3 Nodes | offen |
+| 06 | Fleet-Rollout per Ansible (Simulation lokal, SSH-Inventar für Geräte) | Rollout + Rollback auf 3 Nodes | umgesetzt (lokale Simulation, Gerät offen) |
 | 07 | Prometheus-Exporter + Grafana-Dashboard | Screenshot + Dashboard-JSON | offen |
 | 08 | CI: shellcheck, bats, hadolint auf GitHub Actions | Badge grün | CI eingerichtet (ab dem Watchdog-Baustein) |
 

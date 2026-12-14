@@ -1,0 +1,164 @@
+---
+# A/B-Rollout auf einer Flotte simulierter Edge-Nodes.
+#
+# Muster wie im ab-update-Baustein, aber von Ansible auf N Nodes ausgefuehrt:
+# Release in den inaktiven Slot, Symlink atomar wechseln, Dienst neu starten,
+# Healthcheck — bei Fehlschlag automatischer Rollback auf den alten Slot.
+#
+# Variabeln:
+#   release_src       lokaler Pfad zum neuen Release (enthält dummy_inference.py)
+#   node_root         je Host (Inventory): Wurzel mit slots/ + current
+#   restart_cmd       optional: Neustart-Kommando auf dem Ziel (z. B.
+#                     "systemctl restart edge-dummy"); leer = Demo-Start
+#   health_timeout    Sekunden bis zum gesunden Heartbeat (Default 10)
+- name: A/B-Rollout auf Edge-Nodes
+  hosts: edge_nodes
+  gather_facts: false
+  vars:
+    health_timeout: 10
+    restart_cmd: ""
+    healthcheck_script: "{{ playbook_dir }}/../healthcheck-device-recovery/healthcheck.sh"
+
+  pre_tasks:
+    - name: Release-Quelle auf dem Controller prüfen
+      delegate_to: localhost
+      ansible.builtin.stat:
+        path: "{{ release_src }}/dummy_inference.py"
+      register: release_stat
+
+    - name: Release muss dummy_inference.py enthalten
+      ansible.builtin.assert:
+        that:
+          - release_stat.stat.exists
+        fail_msg: "Release ohne dummy_inference.py: {{ release_src }}"
+      run_once: true
+
+    - name: node_root muss absolut sein
+      ansible.builtin.assert:
+        that:
+          - node_root is defined
+          - node_root.startswith('/')
+        fail_msg: "node_root fehlt oder nicht absolut (Inventory je Host setzen)"
+
+  tasks:
+    - name: Slot-Verzeichnisse sicherstellen
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+      loop:
+        - "{{ node_root }}/slots/a"
+        - "{{ node_root }}/slots/b"
+
+    - name: Aktiven Slot aus current-Symlink lesen
+      ansible.builtin.shell: |
+        if [ -L "{{ node_root }}/current" ]; then
+          readlink "{{ node_root }}/current" | xargs basename
+        fi
+      register: current_link
+      changed_when: false
+      failed_when: false
+
+    - name: Slots bestimmen
+      ansible.builtin.set_fact:
+        previous_slot: "{{ current_link.stdout | trim }}"
+        inactive_slot: "{{ 'b' if (current_link.stdout | trim) == 'a' else 'a' }}"
+
+    - block:
+        - name: Release in inaktiven Slot kopieren
+          ansible.builtin.copy:
+            src: "{{ release_src }}/"
+            dest: "{{ node_root }}/slots/{{ inactive_slot }}/"
+
+        - name: Symlink atomar auf neuen Slot schalten
+          ansible.builtin.shell: |
+            tmp_link="{{ node_root }}/.current.tmp.$$"
+            rm -f "$tmp_link"
+            ln -s "slots/{{ inactive_slot }}" "$tmp_link"
+            mv -Tf "$tmp_link" "{{ node_root }}/current"
+          args:
+            executable: /bin/sh
+
+        - name: Dienst neu starten
+          ansible.builtin.shell: "{{ restart_cmd }}"
+          when: restart_cmd | length > 0
+          changed_when: true
+
+        # Erst NACH dem Neustart loeschen: der alte Prozess ist dann tot
+        # und kann den Heartbeat nicht mehr fortschreiben. Im Demo-Modus
+        # macht start_app.yml das nach seinem Kill selbst (gleiche Logik).
+        - name: Alten Heartbeat entfernen (kein Stale-Positiv)
+          ansible.builtin.file:
+            path: "{{ node_root }}/heartbeat"
+            state: absent
+          when: restart_cmd | length > 0
+
+        - name: Demo-App starten (ohne restart_cmd)
+          ansible.builtin.include_tasks: tasks/start_app.yml
+          when: restart_cmd | length == 0
+
+        - name: Auf Heartbeat des neuen Releases warten
+          ansible.builtin.wait_for:
+            path: "{{ node_root }}/heartbeat"
+            timeout: "{{ health_timeout }}"
+
+        - name: Healthcheck ausführen
+          ansible.builtin.command:
+            cmd: "sh {{ healthcheck_script | quote }}"
+          environment:
+            HEARTBEAT_FILE: "{{ node_root }}/heartbeat"
+            REQUIRE_DEVICE: "0"
+          changed_when: false
+
+        - name: Vorherigen Slot für späteren Rollback merken
+          ansible.builtin.copy:
+            content: "{{ previous_slot }}\n"
+            dest: "{{ node_root }}/.previous"
+          when: previous_slot | length > 0
+
+      rescue:
+        - name: ROLLBACK — Symlink auf vorherigen Slot zurueckstellen
+          ansible.builtin.shell: |
+            if [ -n "{{ previous_slot }}" ]; then
+              tmp_link="{{ node_root }}/.current.tmp.$$"
+              rm -f "$tmp_link"
+              ln -s "slots/{{ previous_slot }}" "$tmp_link"
+              mv -Tf "$tmp_link" "{{ node_root }}/current"
+            else
+              rm -f "{{ node_root }}/current"
+            fi
+          args:
+            executable: /bin/sh
+
+        - name: Dienst mit vorherigem Release neu starten
+          ansible.builtin.shell: "{{ restart_cmd }}"
+          when: restart_cmd | length > 0
+          ignore_errors: true
+
+        - name: Demo-App mit vorherigem Release starten
+          ansible.builtin.include_tasks: tasks/start_app.yml
+          when: restart_cmd | length == 0
+
+        - name: Alten Heartbeat entfernen (restart_cmd-Modus)
+          ansible.builtin.file:
+            path: "{{ node_root }}/heartbeat"
+            state: absent
+          when: restart_cmd | length > 0
+
+        - name: Auf Heartbeat des vorherigen Releases warten
+          ansible.builtin.wait_for:
+            path: "{{ node_root }}/heartbeat"
+            timeout: "{{ health_timeout }}"
+          when: previous_slot | length > 0
+
+        - name: Healthcheck des vorherigen Releases
+          ansible.builtin.command:
+            cmd: "sh {{ healthcheck_script | quote }}"
+          environment:
+            HEARTBEAT_FILE: "{{ node_root }}/heartbeat"
+            REQUIRE_DEVICE: "0"
+          changed_when: false
+          when: previous_slot | length > 0
+
+        - name: Rollback als Fehlschlag melden
+          ansible.builtin.fail:
+            msg: "Deploy ungesund — Rollback auf Slot '{{ previous_slot | default('keiner') }}' erfolgt"

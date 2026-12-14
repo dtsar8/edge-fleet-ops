@@ -1,0 +1,83 @@
+---
+# Manueller Rollback auf den in .previous gemerkten Slot (je Node).
+# Nach erfolgreichem Rollback werden .previous und current getauscht,
+# sodass ein erneuter Rollback wieder vorwaerts schalten wuerde.
+- name: Manueller Rollback auf vorherigen Slot
+  hosts: edge_nodes
+  gather_facts: false
+  vars:
+    health_timeout: 10
+    restart_cmd: ""
+    healthcheck_script: "{{ playbook_dir }}/../healthcheck-device-recovery/healthcheck.sh"
+
+  tasks:
+    - name: .previous lesen
+      ansible.builtin.slurp:
+        src: "{{ node_root }}/.previous"
+      register: previous_file
+      failed_when: false
+
+    - name: Rollback-Ziel muss existieren
+      ansible.builtin.assert:
+        that:
+          - previous_file.content is defined
+        fail_msg: "Kein .previous auf {{ inventory_hostname }} — kein Rollback-Ziel"
+
+    - name: Aktiven Slot aus current-Symlink lesen
+      ansible.builtin.shell: |
+        if [ -L "{{ node_root }}/current" ]; then
+          readlink "{{ node_root }}/current" | xargs basename
+        fi
+      register: current_link
+      changed_when: false
+      failed_when: false
+
+    - name: Ziel-Slot und Ausgangs-Slot bestimmen
+      ansible.builtin.set_fact:
+        target_slot: "{{ (previous_file.content | b64decode) | trim }}"
+        from_slot: "{{ current_link.stdout | trim }}"
+
+    - name: Symlink auf Ziel-Slot schalten
+      ansible.builtin.shell: |
+        tmp_link="{{ node_root }}/.current.tmp.$$"
+        rm -f "$tmp_link"
+        ln -s "slots/{{ target_slot }}" "$tmp_link"
+        mv -Tf "$tmp_link" "{{ node_root }}/current"
+      args:
+        executable: /bin/sh
+
+    - name: Dienst neu starten
+      ansible.builtin.shell: "{{ restart_cmd }}"
+      when: restart_cmd | length > 0
+      changed_when: true
+
+    # Nach dem Neustart loeschen (s. deploy.yml: kein Stale-Positiv durch
+    # einen noch laufenden Alt-Prozess); Demo-Modus macht es in start_app.yml.
+    - name: Alten Heartbeat entfernen
+      ansible.builtin.file:
+        path: "{{ node_root }}/heartbeat"
+        state: absent
+      when: restart_cmd | length > 0
+
+    - name: Demo-App starten (ohne restart_cmd)
+      ansible.builtin.include_tasks: tasks/start_app.yml
+      when: restart_cmd | length == 0
+
+    - name: Auf Heartbeat warten
+      ansible.builtin.wait_for:
+        path: "{{ node_root }}/heartbeat"
+        timeout: "{{ health_timeout }}"
+
+    - name: Healthcheck ausführen
+      ansible.builtin.command:
+        cmd: "sh {{ healthcheck_script | quote }}"
+      environment:
+        HEARTBEAT_FILE: "{{ node_root }}/heartbeat"
+        REQUIRE_DEVICE: "0"
+      changed_when: false
+
+    - name: .previous auf Ausgangs-Slot tauschen
+      ansible.builtin.copy:
+        content: "{{ from_slot }}\n"
+        dest: "{{ node_root }}/.previous"
+      when: from_slot | length > 0
