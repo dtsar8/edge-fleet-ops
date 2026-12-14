@@ -1,5 +1,5 @@
-# CI läuft dieselben Befehle wie lokal im Baustein-README dokumentiert:
-# erst Syntax/Tests, dann Linting. Kein Build nötig (reine Skripte/Python).
+# CI läuft dieselben Befehle wie lokal in den Baustein-READMEs dokumentiert:
+# erst Syntax/Tests, dann Linting, dann Docker-Build + Healthcheck.
 name: CI
 
 # Least privilege: GITHUB_TOKEN darf nur lesen (kein Schreiben nötig).
@@ -8,7 +8,7 @@ permissions:
 
 on:
   push:
-    branches: [main, "task-*"]
+    branches: [main, "feat/*"]
   pull_request:
 
 jobs:
@@ -37,3 +37,22 @@ jobs:
 
       - name: Static service-file checks (bats)
         run: bats tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/tests/health_device.bats
+
+      - name: Hadolint (Dockerfile lint)
+        run: docker run --rm -i hadolint/hadolint:v2.12.0-debian < tasks/docker-image/Dockerfile
+
+      - name: Docker build and healthcheck
+        run: |
+          docker build -f tasks/docker-image/Dockerfile -t edge-dummy:test .
+          docker rm -f edge-dummy-test 2>/dev/null || true
+          docker run -d --name edge-dummy-test edge-dummy:test
+          status="starting"
+          for i in $(seq 1 15); do
+            status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' edge-dummy-test)
+            echo "health=$status"
+            [[ "$status" == "healthy" ]] && break
+            sleep 2
+          done
+          docker logs edge-dummy-test || true
+          docker rm -f edge-dummy-test
+          [[ "$status" == "healthy" ]]
