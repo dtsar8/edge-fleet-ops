@@ -1,4 +1,4 @@
-# 01 — systemd-Service + Watchdog für Dummy-Inferenz-App
+# systemd-Service + Watchdog für Dummy-Inferenz-App
 
 **Problem:** Läuft eine Inferenz-App auf dem Edge-Gerät ohne Aufsicht, hängt
 sie sich unbemerkt auf — der Prozess wirkt „aktiv", liefert aber nichts mehr.

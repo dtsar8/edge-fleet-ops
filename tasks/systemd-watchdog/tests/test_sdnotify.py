@@ -136,6 +136,17 @@ class TestSdNotify(unittest.TestCase):
                         f"kein STOPPING, Nachrichten: {self.recv.messages}")
         self.assertEqual(self.proc.wait(timeout=5), 0)
 
+    def test_heartbeat_file_updated(self):
+        """Mit HEARTBEAT_FILE wird die Datei ab dem ersten Tick fortgeschrieben."""
+        heartbeat = os.path.join(self.recv.dir, "heartbeat")
+        env = dict(self.env(), HEARTBEAT_FILE=heartbeat)
+        self.proc = start_app([], env)
+        self.assertTrue(self.recv.collect_until("READY=1", 5))
+        deadline = time.time() + 5
+        while time.time() < deadline and not os.path.exists(heartbeat):
+            time.sleep(0.1)
+        self.assertTrue(os.path.exists(heartbeat), "Heartbeat-Datei fehlt")
+
     def test_malformed_watchdog_usec_fallback(self):
         """WATCHDOG_USEC=abc darf nicht crashen: Fallback-Ping alle 2s."""
         env = {"NOTIFY_SOCKET": self.recv.path, "WATCHDOG_USEC": "abc"}
