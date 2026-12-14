@@ -24,7 +24,8 @@ jobs:
       - name: Install shellcheck and bats
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq shellcheck bats
+          sudo apt-get install -y -qq shellcheck bats mosquitto mosquitto-clients
+          python3 -m pip install -q paho-mqtt==2.1.0
 
       - name: Python syntax check
         run: python3 -m py_compile tasks/systemd-watchdog/dummy_inference.py
@@ -32,11 +33,34 @@ jobs:
       - name: Unit tests (sd_notify protocol, simulated socket)
         run: python3 -m unittest discover -s tasks/systemd-watchdog/tests -v
 
+      - name: Unit tests (mqtt heartbeat, fake broker)
+        run: python3 -m unittest discover -s tasks/mqtt-heartbeat/tests -v
+
       - name: Shellcheck
         run: shellcheck tasks/systemd-watchdog/kill-test.sh tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/healthcheck.sh tasks/healthcheck-device-recovery/device-recovery.sh tasks/healthcheck-device-recovery/tests/health_device.bats tasks/ab-update/deploy.sh tasks/ab-update/tests/ab_deploy.bats
 
       - name: Static service-file checks (bats)
         run: bats tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/tests/health_device.bats tasks/ab-update/tests/ab_deploy.bats
+
+      - name: MQTT integration (real mosquitto broker)
+        run: |
+          mosquitto -p 1883 -d
+          # Broker-Bereitschaft abwarten statt blind zu schlafen.
+          timeout 10 mosquitto_sub -h localhost -t '$SYS/broker/uptime' -C 1 -W 5 >/dev/null
+          python3 tasks/mqtt-heartbeat/mqtt_heartbeat.py --once --device-id ci-edge-01 --broker localhost
+          retained=$(mosquitto_sub -h localhost -t 'devices/ci-edge-01/status' -C 1 -W 5)
+          echo "retained status: $retained"
+          [[ "$retained" == *"online"* ]]
+          python3 tasks/mqtt-heartbeat/mqtt_heartbeat.py --device-id ci-edge-02 --broker localhost --interval 2 &
+          pub_pid=$!
+          heartbeat=$(mosquitto_sub -h localhost -t 'devices/ci-edge-02/heartbeat' -C 1 -W 10)
+          echo "heartbeat: $heartbeat"
+          [[ "$heartbeat" == *"ci-edge-02"* ]]
+          kill -TERM $pub_pid 2>/dev/null || true
+          wait $pub_pid || true
+          offline=$(mosquitto_sub -h localhost -t 'devices/ci-edge-02/status' -C 1 -W 5)
+          echo "offline status: $offline"
+          [[ "$offline" == *"offline"* ]]
 
       - name: Hadolint (Dockerfile lint)
         run: docker run --rm -i hadolint/hadolint:v2.12.0-debian < tasks/docker-image/Dockerfile
