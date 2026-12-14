@@ -33,10 +33,10 @@ jobs:
         run: python3 -m unittest discover -s tasks/systemd-watchdog/tests -v
 
       - name: Shellcheck
-        run: shellcheck tasks/systemd-watchdog/kill-test.sh tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/healthcheck.sh tasks/healthcheck-device-recovery/device-recovery.sh tasks/healthcheck-device-recovery/tests/health_device.bats
+        run: shellcheck tasks/systemd-watchdog/kill-test.sh tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/healthcheck.sh tasks/healthcheck-device-recovery/device-recovery.sh tasks/healthcheck-device-recovery/tests/health_device.bats tasks/ab-update/deploy.sh tasks/ab-update/tests/ab_deploy.bats
 
       - name: Static service-file checks (bats)
-        run: bats tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/tests/health_device.bats
+        run: bats tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/tests/health_device.bats tasks/ab-update/tests/ab_deploy.bats
 
       - name: Hadolint (Dockerfile lint)
         run: docker run --rm -i hadolint/hadolint:v2.12.0-debian < tasks/docker-image/Dockerfile
