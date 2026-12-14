@@ -6,6 +6,8 @@ das systemd verwendet.
 """
 
 import os
+import select
+import shutil
 import socket
 import subprocess
 import sys
@@ -60,6 +62,8 @@ class NotifyReceiver:
 
     def close(self):
         self.sock.close()
+        # Temp-Verzeichnis mit dem Socket entfernen (sonst /tmp-Leichen pro Lauf).
+        shutil.rmtree(self.dir, ignore_errors=True)
 
 
 def start_app(extra_args, env_extra):
@@ -104,7 +108,8 @@ class TestSdNotify(unittest.TestCase):
         self.assertTrue(self.recv.collect_until("READY=1", 5))
         self.assertTrue(self.recv.collect_until("WATCHDOG=1", 5))
         # Nach dem Haenger darf kein Ping mehr kommen (genau das loest
-        # den systemd-Watchdog-Restart aus).
+        # den systemd-Watchdog-Restart aus). Fenster = 3 Ping-Intervalle
+        # (Ping hier alle 1s) — laenger als jedes gesunde Intervall.
         late = self.recv.drain(3.0)
         self.assertNotIn("WATCHDOG=1", late,
                          f"Pings trotz Haengers: {late}")
@@ -112,11 +117,32 @@ class TestSdNotify(unittest.TestCase):
     def test_runs_without_systemd(self):
         """Ohne NOTIFY_SOCKET: App laeuft trotzdem und beendet sich auf SIGTERM mit 0."""
         self.proc = start_app([], {})
-        time.sleep(1.0)
+        # Auf die Start-Zeile warten statt fixer sleep-Zeit (flaky unter Last):
+        # select meldet, sobald stdout lesbar ist.
+        readable, _, _ = select.select([self.proc.stdout], [], [], 5)
+        self.assertTrue(readable, "keine Start-Ausgabe innerhalb von 5s")
+        first_line = self.proc.stdout.readline()
+        self.assertIn("gestartet", first_line)
         self.proc.terminate()
         out, _ = self.proc.communicate(timeout=5)
         self.assertEqual(self.proc.returncode, 0)
-        self.assertIn("gestartet", out)
+
+    def test_sigterm_sends_stopping_and_exits_zero(self):
+        """SIGTERM mit Socket: STOPPING=1 wird gemeldet, Exit-Code 0."""
+        self.proc = start_app([], self.env())
+        self.assertTrue(self.recv.collect_until("READY=1", 5))
+        self.proc.terminate()
+        self.assertTrue(self.recv.collect_until("STOPPING=1", 5),
+                        f"kein STOPPING, Nachrichten: {self.recv.messages}")
+        self.assertEqual(self.proc.wait(timeout=5), 0)
+
+    def test_malformed_watchdog_usec_fallback(self):
+        """WATCHDOG_USEC=abc darf nicht crashen: Fallback-Ping alle 2s."""
+        env = {"NOTIFY_SOCKET": self.recv.path, "WATCHDOG_USEC": "abc"}
+        self.proc = start_app([], env)
+        self.assertTrue(self.recv.collect_until("READY=1", 5))
+        self.assertTrue(self.recv.collect_until("WATCHDOG=1", 6),
+                        f"keine Pings trotz Fallback: {self.recv.messages}")
 
 
 if __name__ == "__main__":

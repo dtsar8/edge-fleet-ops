@@ -2,6 +2,10 @@
 # erst Syntax/Tests, dann Linting. Kein Build noetig (reine Skripte/Python).
 name: CI
 
+# Least privilege: GITHUB_TOKEN darf nur lesen (kein Schreiben noetig).
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main, "task-*"]
@@ -29,7 +33,7 @@ jobs:
         run: python3 -m unittest discover -s tasks/01-systemd-watchdog/tests -v
 
       - name: Shellcheck
-        run: shellcheck tasks/01-systemd-watchdog/kill-test.sh
+        run: shellcheck tasks/01-systemd-watchdog/kill-test.sh tasks/01-systemd-watchdog/tests/service_file.bats
 
       - name: Static service-file checks (bats)
         run: bats tasks/01-systemd-watchdog/tests/service_file.bats

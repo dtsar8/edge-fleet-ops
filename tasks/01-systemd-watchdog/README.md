@@ -47,32 +47,33 @@ journalctl -u edge-dummy -f
 Unit-Tests (Protokoll, simuliert — kein systemd nötig):
 
 ```bash
-python3 -m unittest discover -s tests -v   # 3 Tests OK
-shellcheck kill-test.sh
+python3 -m unittest discover -s tests -v   # 5 Tests OK
+shellcheck kill-test.sh tests/service_file.bats
 bats tests/service_file.bats
 ```
 
-Kill-Test auf echtem systemd (x86, `--user`-Instanz, 2026-12-14): Prozess mit
+Kill-Test auf echtem systemd (x86, `--user`-Instanz, `<Datum>`): Prozess mit
 `SIGSTOP` eingefroren → `Watchdog timeout (limit 5s)!` → SIGABRT →
-Neustart mit neuer PID nach ~5 s gesamt (< 10 s, DoD erfüllt). Journal-Auszug:
+Neustart mit neuer PID nach ~5 s gesamt (< 10 s, DoD erfüllt). Journal-Auszug
+(anonymisiert, Platzhalter):
 
 ```
 edge-dummy-test.service: Watchdog timeout (limit 5s)!
-edge-dummy-test.service: Killing process 429413 (python3) with signal SIGABRT.
+edge-dummy-test.service: Killing process <PID-alt> (python3) with signal SIGABRT.
 edge-dummy-test.service: Failed with result 'watchdog'.
 Scheduled restart job, restart counter is at 1.
 Started edge-dummy-test.service
-dummy-inference gestartet (pid=429455, watchdog-ping alle 2.5s)
+dummy-inference gestartet (pid=<PID-neu>, watchdog-ping alle 2.5s)
 ```
 
 Auf dem Zielgerät: `./kill-test.sh` (misst Zeit bis neue PID, Budget 10 s).
 
 ## Grenzen (Limitations)
 
-- Dummy-App ohne echte Inferenz; der Watchdog-Ping läuft in einem eigenen
-  Thread. Produktiv gehört der Ping in die Hauptschleife **nach** jedem
-  erfolgreichen Inferenz-Tick, damit ein hängender nativer Aufruf auch
-  wirklich auffällt.
+- Dummy-App ohne echte Inferenz. Der Watchdog-Ping wird in der Hauptschleife
+  **nach** jedem erfolgreichen Tick gesendet (kein separater Ping-Thread,
+  der einen hängenden Inferenz-Aufruf maskieren würde). Konsequenz: Das
+  Tick-Intervall muss deutlich unter `WatchdogSec` liegen.
 - Getestet auf x86/systemd (User-Instanz). Der Test auf dem Jetson
   (System-Unit mit `User=edge-dummy`, `/opt`-Pfad) steht aus.
 - Kein Hardware-Watchdog (`/dev/watchdog`) — systemd ist hier der Supervisor.

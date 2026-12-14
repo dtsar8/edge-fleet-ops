@@ -20,12 +20,11 @@ import sys
 import threading
 import time
 
-# Zwei globale Schalter, weil Haupt- und Watchdog-Thread kommunizieren muessen:
-# - stop_event: sauberes Beenden gewuenscht (SIGTERM/SIGINT)
-# - hang_event: simulierter Haenger (Kill-Test) — auch der Watchdog-Thread
-#   stellt dann die Pings ein, genau wie bei einem echten Freeze des Prozesses.
+# stop_event: sauberes Beenden gewuenscht (SIGTERM/SIGINT). Der Signal-
+# Handler setzt nur dieses Flag; die Hauptschleife reagiert darauf.
 stop_event = threading.Event()
-hang_event = threading.Event()
+# Fehler-Zaehler fuer sd_notify: Ausfaelle sichtbar machen, statt jeden zu loggen.
+_notify_failures = [0]
 
 
 def log(msg: str) -> None:
@@ -52,8 +51,11 @@ def sd_notify(msg: str) -> bool:
             sock.sendto(msg.encode(), addr)
         return True
     except OSError as exc:
-        # Notify-Ausfall darf die App nicht killen: nur loggen und weiter.
-        log(f"sd_notify fehlgeschlagen: {exc}")
+        # Notify-Ausfall darf die App nicht killen, aber auch nicht unsichtbar
+        # bleiben: ersten Fehler und dann jeden 10. loggen (kein Log-Spam).
+        _notify_failures[0] += 1
+        if _notify_failures[0] == 1 or _notify_failures[0] % 10 == 0:
+            log(f"sd_notify fehlgeschlagen ({_notify_failures[0]}x): {exc}")
         return False
 
 
@@ -73,16 +75,20 @@ def watchdog_interval() -> float:
     return 2.0
 
 
-def watchdog_thread() -> None:
-    # Eigener Thread, damit der Ping unabhaengig vom Inferenz-Takt laeuft.
-    # stop_event.wait() statt time.sleep(): beim Beenden wacht der Thread
-    # sofort auf, statt das Intervall auszusitzen.
-    interval = watchdog_interval()
-    while not stop_event.is_set() and not hang_event.is_set():
-        stop_event.wait(interval)
-        if stop_event.is_set() or hang_event.is_set():
+def wait_tick(seconds: float) -> None:
+    """Interruptibel warten: in 0.1s-Schritten auf stop_event pruefen.
+
+    So reagiert SIGTERM sofort, statt erst das volle Intervall abzuwarten.
+    Der Watchdog-Ping selbst wird NICHT hier gesendet, sondern in der
+    Hauptschleife nach jedem erfolgreichen Tick — haengt die Inferenz,
+    bleibt der Ping aus und systemd startet den Dienst neu.
+    """
+    deadline = time.monotonic() + seconds
+    while not stop_event.is_set():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             break
-        sd_notify("WATCHDOG=1")
+        stop_event.wait(min(remaining, 0.1))
 
 
 def main() -> int:
@@ -94,9 +100,9 @@ def main() -> int:
     args = parser.parse_args()
 
     def _signal_handler(signum, _frame):
-        # Im Signal-Handler nur das Flag setzen (keine Logik/IO darin) —
-        # die Hauptschleife bemerkt es und beendet kontrolliert.
-        log(f"Signal {signum} empfangen, beende sauber")
+        # Im Signal-Handler NUR das Flag setzen: kein print()/Log (nicht
+        # async-signal-sicher) und keine Logik darin. Die Hauptschleife
+        # bemerkt das Flag und beendet kontrolliert.
         stop_event.set()
 
     signal.signal(signal.SIGTERM, _signal_handler)
@@ -108,9 +114,11 @@ def main() -> int:
     log(f"dummy-inference gestartet (pid={os.getpid()}, "
         f"watchdog-ping alle {watchdog_interval():.1f}s)")
 
-    watchdog = threading.Thread(target=watchdog_thread, daemon=True)
-    watchdog.start()
-
+    # Ping-Zeitpunkt in der Hauptschleife fuehren (s. wait_tick-Docstring).
+    # Voraussetzung: --interval muss deutlich unter WatchdogSec liegen,
+    # sonst kommt der Ping auch im gesunden Betrieb zu spaet.
+    ping_interval = watchdog_interval()
+    last_ping = time.monotonic()
     tick = 0
     while not stop_event.is_set():
         tick += 1
@@ -119,13 +127,15 @@ def main() -> int:
         # obwohl der Prozess lebt — exakt der Fall fuer den Watchdog.
         if args.hang_after >= 0 and tick > args.hang_after:
             log("SIMULIERTER HAENGER: keine Pings mehr (Kill-Test)")
-            hang_event.set()
             while not stop_event.is_set():
-                time.sleep(0.5)
+                stop_event.wait(0.5)
             break
-        # Interruptibles Warten statt sleep(): SIGTERM beendet sofort,
-        # statt erst das ganze Trainings-/Inferenz-Intervall abzuwarten.
-        stop_event.wait(args.interval)
+        # Ping erst NACH erfolgreichem Tick und nur wenn faellig.
+        now = time.monotonic()
+        if now - last_ping >= ping_interval:
+            sd_notify("WATCHDOG=1")
+            last_ping = now
+        wait_tick(args.interval)
 
     # STOPPING=1 informiert systemd ueber das kontrollierte Beenden,
     # bevor der Prozess mit Code 0 aussteigt.
