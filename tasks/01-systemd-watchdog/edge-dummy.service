@@ -1,0 +1,41 @@
+# Deployment-Standardwerte: User=edge-dummy + /opt/edge-dummy muessen zum
+# Zielhost passen (Anlage siehe README). Fuer andere Hosts hier anpassen
+# oder per Drop-in uebersteuern.
+[Unit]
+Description=Dummy-Inferenz-App mit systemd-Watchdog (edge-fleet-ops 01)
+After=network.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+WatchdogSec=5s
+Restart=on-failure
+RestartSec=1s
+WorkingDirectory=/opt/edge-dummy
+ExecStart=/usr/bin/python3 /opt/edge-dummy/dummy_inference.py
+User=edge-dummy
+StandardOutput=journal
+StandardError=journal
+# Hardening (DevSecOps): keine Privilegien-Eskalation, privates /tmp,
+# Dateisystem ausser /opt/edge-dummy schreibgeschuetzt, keine Capabilities.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadOnlyPaths=/opt/edge-dummy
+CapabilityBoundingSet=
+UMask=0027
+RemoveIPC=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectHome=true
+ProtectHostname=true
+ProtectClock=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
