@@ -38,7 +38,7 @@ log() {
 }
 
 TEST_PID=""
-# shellcheck disable=SC2317 # cleanup wird ausschliesslich per EXIT-Trap aufgerufen
+# shellcheck disable=SC2317,SC2329 # cleanup wird ausschliesslich per EXIT-Trap aufgerufen
 cleanup() {
     # Demo-Modus: von uns gestartete App nie laufen lassen.
     if [[ -n "${TEST_PID}" ]] && kill -0 "${TEST_PID}" 2>/dev/null; then
