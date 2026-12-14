@@ -1,0 +1,29 @@
+---
+# Demo-Start (ohne restart_cmd): App aus current/ im Hintergrund starten
+# und PID merken, damit der nächste Start sie sauber ersetzen kann.
+# Wird von deploy.yml und rollback.yml per include_tasks eingebunden.
+- name: Alte Demo-App beenden (falls pidfile existiert)
+  ansible.builtin.shell: |
+    if [ -f "{{ node_root }}/app.pid" ]; then
+      kill "$(cat "{{ node_root }}/app.pid")" 2>/dev/null || true
+      sleep 1
+    fi
+  args:
+    executable: /bin/sh
+  changed_when: false
+
+# Heartbeat ERST nach dem Kill loeschen: ein noch laufender Alt-Prozess
+# wuerde ihn sonst in der Kill-Pause sofort wieder fortschreiben.
+- name: Heartbeat nach dem Kill entfernen (kein Stale-Positiv)
+  ansible.builtin.file:
+    path: "{{ node_root }}/heartbeat"
+    state: absent
+
+- name: App aus current/ starten und PID speichern
+  ansible.builtin.shell: |
+    HEARTBEAT_FILE="{{ node_root }}/heartbeat" \
+      nohup python3 "{{ node_root }}/current/dummy_inference.py" --interval 1 \
+      > "{{ node_root }}/app.log" 2>&1 &
+    echo $! > "{{ node_root }}/app.pid"
+  args:
+    executable: /bin/sh

@@ -26,6 +26,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq shellcheck bats mosquitto mosquitto-clients
           python3 -m pip install -q paho-mqtt==2.1.0
+          python3 -m pip install -q -r tasks/fleet-rollout/requirements.txt
 
       - name: Python syntax check
         run: python3 -m py_compile tasks/systemd-watchdog/dummy_inference.py
@@ -37,10 +38,10 @@ jobs:
         run: python3 -m unittest discover -s tasks/mqtt-heartbeat/tests -v
 
       - name: Shellcheck
-        run: shellcheck tasks/systemd-watchdog/kill-test.sh tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/healthcheck.sh tasks/healthcheck-device-recovery/device-recovery.sh tasks/healthcheck-device-recovery/tests/health_device.bats tasks/ab-update/deploy.sh tasks/ab-update/tests/ab_deploy.bats
+        run: shellcheck tasks/systemd-watchdog/kill-test.sh tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/healthcheck.sh tasks/healthcheck-device-recovery/device-recovery.sh tasks/healthcheck-device-recovery/tests/health_device.bats tasks/ab-update/deploy.sh tasks/ab-update/tests/ab_deploy.bats tasks/fleet-rollout/tests/fleet.bats
 
       - name: Static service-file checks (bats)
-        run: bats tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/tests/health_device.bats tasks/ab-update/tests/ab_deploy.bats
+        run: bats tasks/systemd-watchdog/tests/service_file.bats tasks/healthcheck-device-recovery/tests/health_device.bats tasks/ab-update/tests/ab_deploy.bats tasks/fleet-rollout/tests/fleet.bats
 
       - name: MQTT integration (real mosquitto broker)
         run: |
@@ -61,6 +62,13 @@ jobs:
           offline=$(mosquitto_sub -h localhost -t 'devices/ci-edge-02/status' -C 1 -W 5)
           echo "offline status: $offline"
           [[ "$offline" == *"offline"* ]]
+
+      - name: Ansible syntax check
+        run: |
+          ANSIBLE_RETRY_FILES_ENABLED=0 ansible-playbook --syntax-check \
+            -i tasks/fleet-rollout/inventory.example.ini tasks/fleet-rollout/deploy.yml
+          ANSIBLE_RETRY_FILES_ENABLED=0 ansible-playbook --syntax-check \
+            -i tasks/fleet-rollout/inventory.example.ini tasks/fleet-rollout/rollback.yml
 
       - name: Hadolint (Dockerfile lint)
         run: docker run --rm -i hadolint/hadolint:v2.12.0-debian < tasks/docker-image/Dockerfile
