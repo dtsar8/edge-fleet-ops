@@ -18,7 +18,7 @@ Generische, eigene Lösungen — kein Firmencode.
 | 04 | A/B-Update mit Auto-Rollback bei Healthcheck-Fehler | Demo: kaputtes Update → Rollback | umgesetzt (Demo-Modus, Gerät-Test offen) |
 | 05 | MQTT-Heartbeat/Telemetrie (Mosquitto, retained Status) | `mosquitto_sub` zeigt Heartbeat | umgesetzt (CI-Mosquitto; Gerät/TLS offen) |
 | 06 | Fleet-Rollout per Ansible (Simulation lokal, SSH-Inventar für Geräte) | Rollout + Rollback auf 3 Nodes | umgesetzt (lokale Simulation, Gerät offen) |
-| 07 | Prometheus-Exporter + Grafana-Dashboard | Screenshot + Dashboard-JSON | offen |
+| 07 | Prometheus-Exporter + Grafana-Dashboard | Screenshot + Dashboard-JSON | umgesetzt (Screenshot aus lokalem Stack; Gerät offen) |
 | 08 | CI: shellcheck, bats, hadolint auf GitHub Actions | Badge grün | CI eingerichtet (ab dem Watchdog-Baustein) |
 
 Jeder Baustein liegt in `tasks/<name>/` mit eigenem README: Problem, Lösung, Test, Grenzen.

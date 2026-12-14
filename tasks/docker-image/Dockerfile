@@ -26,10 +26,12 @@ COPY --chown=app:app tasks/systemd-watchdog/dummy_inference.py /app/dummy_infere
 COPY --chown=app:app tasks/healthcheck-device-recovery/healthcheck.sh /app/healthcheck.sh
 COPY --chown=app:app tasks/mqtt-heartbeat/mqtt_heartbeat.py /app/mqtt_heartbeat.py
 COPY --chown=app:app tasks/mqtt-heartbeat/requirements.txt /app/requirements.txt
+COPY --chown=app:app tasks/monitoring/exporter.py /app/exporter.py
+COPY --chown=app:app tasks/monitoring/requirements.txt /app/requirements-monitoring.txt
 
-# Publisher-Abhaengigkeit (Version in requirements.txt gepinnt) + Skript-Rechte.
+# Abhaengigkeiten (Versionen in den requirements-Dateien gepinnt) + Skript-Rechte.
 RUN chmod +x /app/healthcheck.sh \
-    && pip install --no-cache-dir -r /app/requirements.txt
+    && pip install --no-cache-dir -r /app/requirements.txt -r /app/requirements-monitoring.txt
 
 USER app
 
