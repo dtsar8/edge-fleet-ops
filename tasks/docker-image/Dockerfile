@@ -24,8 +24,12 @@ RUN groupadd --system app \
 
 COPY --chown=app:app tasks/systemd-watchdog/dummy_inference.py /app/dummy_inference.py
 COPY --chown=app:app tasks/healthcheck-device-recovery/healthcheck.sh /app/healthcheck.sh
+COPY --chown=app:app tasks/mqtt-heartbeat/mqtt_heartbeat.py /app/mqtt_heartbeat.py
+COPY --chown=app:app tasks/mqtt-heartbeat/requirements.txt /app/requirements.txt
 
-RUN chmod +x /app/healthcheck.sh
+# Publisher-Abhaengigkeit (Version in requirements.txt gepinnt) + Skript-Rechte.
+RUN chmod +x /app/healthcheck.sh \
+    && pip install --no-cache-dir -r /app/requirements.txt
 
 USER app
 
