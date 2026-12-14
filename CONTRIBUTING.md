@@ -7,8 +7,9 @@ der Ablauf ist bewusst schlank:
 2. **Branch** von `main`: `feat/<kurzname>` (z. B. `feat/docker-healthcheck`).
 3. **Implementieren** inklusive Tests. Vor dem PR ausführen:
    `python3 -m unittest discover -s tasks/systemd-watchdog/tests`, `shellcheck`, `bats` (siehe Baustein-README).
-4. **Drei-Rollen-Check** vor PR-Erstellung: HR-Recruiter, TechLead und
-   TeamLead prüfen den Stand (Naming, Qualität, Übergabefähigkeit).
+4. **Vier-Rollen-Check** vor Commit, PR-Erstellung und Merge: HR-Guru
+   (Anonymisierung), Recruiter, TechLead und TeamLead prüfen den Stand
+   (Naming, Qualität, Übergabefähigkeit).
 5. **Pull Request** mit ausgefüllter Vorlage (Problem, Lösung, Test, Grenzen).
 6. **Merge** nach grüner CI, danach Tag (`vX.Y.Z`) auf den Merge-Commit.
 
