@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "task-*"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install shellcheck and bats
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck bats
+
+      - name: Python syntax check
+        run: python3 -m py_compile tasks/01-systemd-watchdog/dummy_inference.py
+
+      - name: Unit tests (sd_notify protocol, simulated socket)
+        run: python3 -m unittest discover -s tasks/01-systemd-watchdog/tests -v
+
+      - name: Shellcheck
+        run: shellcheck tasks/01-systemd-watchdog/kill-test.sh
+
+      - name: Static service-file checks (bats)
+        run: bats tasks/01-systemd-watchdog/tests/service_file.bats

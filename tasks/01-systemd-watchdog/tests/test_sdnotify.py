@@ -1,0 +1,109 @@
+"""Tests fuer dummy_inference.py ohne echtes systemd.
+
+NOTIFY_SOCKET wird durch einen eigenen Unix-Datagramm-Socket ersetzt,
+der READY/WATCHDOG-Nachrichten entgegennimmt — exakt das Protokoll,
+das systemd verwendet.
+"""
+
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+APP = Path(__file__).resolve().parent.parent / "dummy_inference.py"
+
+
+class NotifyReceiver:
+    def __init__(self):
+        self.dir = tempfile.mkdtemp(prefix="notify-test-")
+        self.path = os.path.join(self.dir, "notify.sock")
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.sock.bind(self.path)
+        self.sock.settimeout(0.25)
+        self.messages = []
+
+    def collect_until(self, needle, timeout):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if needle in self.messages:
+                return True
+            try:
+                data = self.sock.recv(4096)
+                self.messages.append(data.decode().strip())
+            except socket.timeout:
+                continue
+        return needle in self.messages
+
+    def drain(self, seconds):
+        """Alle Nachrichten der letzten `seconds` Sekunden einsammeln."""
+        deadline = time.time() + seconds
+        got = []
+        while time.time() < deadline:
+            try:
+                got.append(self.sock.recv(4096).decode().strip())
+            except socket.timeout:
+                continue
+        return got
+
+    def close(self):
+        self.sock.close()
+
+
+def start_app(extra_args, env_extra):
+    env = dict(os.environ)
+    env.pop("NOTIFY_SOCKET", None)
+    env.pop("WATCHDOG_USEC", None)
+    env.update(env_extra)
+    return subprocess.Popen(
+        [sys.executable, str(APP), "--interval", "0.2", *extra_args],
+        env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    )
+
+
+class TestSdNotify(unittest.TestCase):
+    def setUp(self):
+        self.recv = NotifyReceiver()
+        self.proc = None
+
+    def tearDown(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.kill()
+            self.proc.wait(timeout=5)
+        self.recv.close()
+
+    def env(self):
+        # WatchdogSec=2s simuliert -> WATCHDOG_USEC=2000000, Ping alle 1s
+        return {"NOTIFY_SOCKET": self.recv.path, "WATCHDOG_USEC": "2000000"}
+
+    def test_ready_and_watchdog_pings(self):
+        self.proc = start_app([], self.env())
+        self.assertTrue(self.recv.collect_until("READY=1", 5),
+                        f"kein READY, Nachrichten: {self.recv.messages}")
+        self.assertTrue(self.recv.collect_until("WATCHDOG=1", 5),
+                        f"keine Pings, Nachrichten: {self.recv.messages}")
+
+    def test_hang_stops_pings(self):
+        self.proc = start_app(["--hang-after", "8"], self.env())
+        self.assertTrue(self.recv.collect_until("READY=1", 5))
+        self.assertTrue(self.recv.collect_until("WATCHDOG=1", 5))
+        # Nach dem Haenger darf kein Ping mehr kommen (genau das loest
+        # den systemd-Watchdog-Restart aus).
+        late = self.recv.drain(3.0)
+        self.assertNotIn("WATCHDOG=1", late,
+                         f"Pings trotz Haengers: {late}")
+
+    def test_runs_without_systemd(self):
+        self.proc = start_app([], {})
+        time.sleep(1.0)
+        self.proc.terminate()
+        out, _ = self.proc.communicate(timeout=5)
+        self.assertEqual(self.proc.returncode, 0)
+        self.assertIn("gestartet", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
