@@ -26,22 +26,22 @@ EOF
 
 @test "healthcheck passes with fresh heartbeat" {
     touch "${TMP}/heartbeat"
-    run env HEARTBEAT_FILE="${TMP}/heartbeat" bash "${HEALTHCHECK}"
+    run env HEARTBEAT_FILE="${TMP}/heartbeat" sh "${HEALTHCHECK}"
     [[ $status -eq 0 ]]
     [[ $output == *"OK"* ]]
 }
 
 @test "healthcheck fails with stale heartbeat" {
     touch -d '2 minutes ago' "${TMP}/heartbeat"
-    run env HEARTBEAT_FILE="${TMP}/heartbeat" HEARTBEAT_MAX_AGE_S=30 bash "${HEALTHCHECK}"
+    run env HEARTBEAT_FILE="${TMP}/heartbeat" HEARTBEAT_MAX_AGE_S=30 sh "${HEALTHCHECK}"
     [[ $status -eq 1 ]]
     [[ $output == *"UNHEALTHY"* ]]
 }
 
 @test "healthcheck fails on missing device only when required" {
-    run env DEVICE="${TMP}/video0" REQUIRE_DEVICE=1 bash "${HEALTHCHECK}"
+    run env DEVICE="${TMP}/video0" REQUIRE_DEVICE=1 sh "${HEALTHCHECK}"
     [[ $status -eq 1 ]]
-    run env DEVICE="${TMP}/video0" REQUIRE_DEVICE=0 bash "${HEALTHCHECK}"
+    run env DEVICE="${TMP}/video0" REQUIRE_DEVICE=0 sh "${HEALTHCHECK}"
     [[ $status -eq 0 ]]
 }
 
