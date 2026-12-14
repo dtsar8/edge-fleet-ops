@@ -59,6 +59,24 @@ def sd_notify(msg: str) -> bool:
         return False
 
 
+def touch_heartbeat() -> None:
+    """Heartbeat-Datei fortschreiben, wenn HEARTBEAT_FILE gesetzt ist.
+
+    Externe Healthchecks (Docker HEALTHCHECK, Monitoring) prüfen damit
+    die Frische der Datei, statt den Prozess selbst zu kennen. Ohne
+    die Variable passiert nichts (lokaler Lauf ohne Supervisor).
+    """
+    path = os.environ.get("HEARTBEAT_FILE")
+    if not path:
+        return
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_APPEND)
+        os.close(fd)
+        os.utime(path, None)
+    except OSError as exc:
+        log(f"Heartbeat-Schreiben fehlgeschlagen: {exc}")
+
+
 def watchdog_interval() -> float:
     """Ping-Intervall = halbes WatchdogSec (von systemd gesetzt).
 
@@ -122,15 +140,16 @@ def main() -> int:
     tick = 0
     while not stop_event.is_set():
         tick += 1
-        log(f"inference tick={tick}")  # hier laege die echte Inferenz
-        # Test-Haken: ab jetzt haengt die App sichtbar (kein Ping mehr),
+        log(f"inference tick={tick}")  # hier läge die echte Inferenz
+        touch_heartbeat()
+        # Test-Haken: ab jetzt hängt die App sichtbar (kein Ping mehr),
         # obwohl der Prozess lebt — exakt der Fall für den Watchdog.
         if args.hang_after >= 0 and tick > args.hang_after:
             log("SIMULIERTER HÄNGER: keine Pings mehr (Kill-Test)")
             while not stop_event.is_set():
                 stop_event.wait(0.5)
             break
-        # Ping erst NACH erfolgreichem Tick und nur wenn faellig.
+        # Ping erst NACH erfolgreichem Tick und nur wenn fällig.
         now = time.monotonic()
         if now - last_ping >= ping_interval:
             sd_notify("WATCHDOG=1")
